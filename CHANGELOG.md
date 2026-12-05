@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.8.2 (2026-12-05)
 
 - Choosing a window or screen to share from Chrome works: Chrome asks
   while its "Window" or "Entire Screen" tab is pressed, and releasing the
