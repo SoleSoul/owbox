@@ -141,6 +141,9 @@ each event, the way the X server's grabs and event masks did:
   motion until then go to the same place. Presses in the client go to
   Openbox's bindings (Client context) and are then forwarded with
   `mouse_replay_pointer()`, unless a binding grabbed the pointer.
+- A client that got a press keeps the pointer until its buttons are up
+  (Wayland's implicit grab): a pointer grab that begins meanwhile, such as
+  a menu an application asked for, takes the pointer after the release.
 - Scrolling becomes X buttons 4 to 7, so Openbox's Up/Down/Left/Right mouse
   bindings work.
 - The state given to bindings has its button masks removed, like Openbox's

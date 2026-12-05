@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Choosing a window or screen to share from Chrome works: Chrome asks
+  while its "Window" or "Entire Screen" tab is pressed, and releasing the
+  button closed owbox's menu as if cancelled. Now a window that got a press
+  gets its release, and a menu opened meanwhile stays open.
+
 ## 0.8.1 (2026-11-08)
 
 - logind's idle inhibitors (`systemd-inhibit --what=idle`) no longer keep

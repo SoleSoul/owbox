@@ -115,6 +115,10 @@ static struct {
 
     gboolean kgrab;
     gboolean pgrab;
+    /*! A pointer grab that waits for a client's buttons to be released: the
+      client keeps the pointer until then (Wayland's implicit grab, an X
+      grab fails while a client has one) */
+    gboolean pgrab_waiting;
 
     /*! A surface that holds the keyboard instead of the focused client, for
       layer shell surfaces with keyboard interactivity and unmanaged
@@ -436,6 +440,13 @@ void seat_keyboard_grabbed(gboolean grabbed)
 
 void seat_pointer_grabbed(gboolean grabbed)
 {
+    /* a client's press keeps the pointer until its buttons are released,
+       the grab begins then (an application asked owbox for a menu when it
+       got the press) */
+    seat.pgrab_waiting = grabbed && seat.press_owner == PRESS_CLIENT &&
+        seat.buttons;
+    if (seat.pgrab_waiting) return;
+
     seat.pgrab = grabbed;
     if (grabbed) {
         /* the client loses the pointer during a grab, like the LeaveNotify
@@ -1361,7 +1372,10 @@ static void handle_cursor_button(struct wl_listener *listener, void *data)
         notify_button(ev->time_msec, ev->button, ev->state);
         if (!seat.buttons) {
             seat.press_owner = PRESS_NONE;
-            seat_rebase_pointer();
+            if (seat.pgrab_waiting)
+                seat_pointer_grabbed(TRUE);
+            else
+                seat_rebase_pointer();
         }
         return;
     }

@@ -550,6 +550,45 @@ def test_menus(out):
     check("diagonal moves into a submenu", alive())
 
 
+def test_share_menu_press(out):
+    """A grab that begins while a window holds a button waits for the
+    release, which goes to the window (Wayland's implicit grab): Chrome asks
+    for the share menu when its tab is pressed"""
+    p, w = open_foot(out, 1)
+    if not w:
+        check("foot maps", False)
+        p.terminate()
+        return
+    x, y = w["x"] + w["width"] // 2, w["y"] + w["height"] // 2
+    inp(out, "move", x, y)
+    chooser = None
+    try:
+        # the press goes to foot, the menu opens while it's held
+        press = subprocess.Popen([os.path.join(HERE, "run.sh"), out, INPUT,
+                                  "down", "left", "sleep", "1500",
+                                  "up", "left"])
+        time.sleep(0.5)
+        chooser = subprocess.Popen([os.path.join(HERE, "run.sh"), out, OWBOX,
+                                    "--choose-share"],
+                                   stdin=subprocess.DEVNULL,
+                                   stdout=subprocess.PIPE, text=True)
+        press.wait(timeout=10)
+        time.sleep(0.5)
+        check("the release of a window's press doesn't close a menu",
+              chooser.poll() is None)
+        # the menu is under the pointer: "Entire screen: HEADLESS-1" is the
+        # entry below the first header
+        inp(out, "move", x + 40, y + 38, "click", "left")
+        reply = chooser.communicate(timeout=5)[0].strip()
+        check("the menu takes the pointer after the window's release",
+              reply == "Monitor: HEADLESS-1", reply)
+    finally:
+        if chooser and chooser.poll() is None:
+            chooser.kill()
+        p.terminate()
+        wait_windows(out, 0)
+
+
 def open_foot(out, n):
     """Open a foot window and wait until there are n windows. Returns the
     process and the new window."""
@@ -862,6 +901,7 @@ def main():
         test_panels(out)
         test_bars(out)
         test_menus(out)
+        test_share_menu_press(out)
         test_openbox(out)
         test_openbox_placement(out)
         test_modifier_taps(out)
