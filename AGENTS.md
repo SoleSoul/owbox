@@ -7,6 +7,11 @@ docs/DECISIONS.md for why, and docs/ROADMAP.md for what's next.
 
 ## Ground rules
 
+- **Be correct, not just working.** Find the cause and fix it where it
+  is, in the general case, following the standard (Wayland's protocols,
+  X's and Openbox's behavior), so that cases not yet seen work too. No
+  hacks or special cases that hide a symptom. The only workarounds are
+  for other projects' bugs that owbox can't fix (see below).
 - **Openbox's behavior is the specification.** Before changing how
   something behaves, look at what Openbox does (`ref/openbox/openbox/`). Keep
   ported Openbox code recognizable, with the same names, structure and
