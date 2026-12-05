@@ -18,6 +18,10 @@ What is done is in [CHANGELOG.md](../CHANGELOG.md).
 - **Optional eye candy**, off by default: rounded corners, shadows,
   window open/close and iconify animations, opacity rules per application.
 - **Publish [GUIDE.md](GUIDE.md) on the ArchWiki** (see AGENTS.md).
+- **wlroots 0.21** when it is released. Its window capture leaves out
+  hidden surfaces: with 0.20, sharing a Zen or Firefox window shows it
+  off-center with black space at the top-left (an unmapped subsurface
+  counts in the size; fixed in wlroots 3513da76c).
 
 ## Later, maybe
 
