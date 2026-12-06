@@ -827,7 +827,7 @@ void menu_sort_entries(ObMenu *self)
     sort_range(self, start, last, len);
 }
 
-void menu_show_client_menu(ObClient *client, gint x, gint y)
+void menu_show_client_menu(ObClient *client, gint x, gint y, gboolean mouse)
 {
     GravityPoint pos;
     const Rect *allmon = screen_physical_area_all_monitors();
@@ -836,6 +836,9 @@ void menu_show_client_menu(ObClient *client, gint x, gint y)
     GRAVITY_COORD_SET(pos.x, x - allmon->x, FALSE, FALSE);
     GRAVITY_COORD_SET(pos.y, y - allmon->y, FALSE, FALSE);
     pos.x.denom = pos.y.denom = 0;
-    menu_show("client-menu", &pos, screen_num_monitors,
-              seat_pointer_button_held(), FALSE, client);
+    menu_show("client-menu", &pos, screen_num_monitors, mouse, FALSE, client);
+    /* the client asked for it with its press, which is owbox's now */
+    if (menu_frame_visible &&
+        ((ObMenuFrame*)menu_frame_visible->data)->client == client)
+        seat_pointer_take_press();
 }

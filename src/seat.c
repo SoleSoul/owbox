@@ -133,6 +133,11 @@ static struct {
     /*! X style button numbers held down, as a bitmask */
     guint buttons;
     ObPressOwner press_owner;
+    /*! The serials of the last presses sent to clients, the newest at
+      press_serial_next - 1: a client's request with one was made with a
+      click */
+    guint32 press_serials[8];
+    guint press_serial_next;
     /*! A press held back for the client until mouse.c says to replay it */
     gboolean replay_pending;
     guint32 replay_time;
@@ -938,6 +943,18 @@ gboolean seat_pointer_button_held(void)
     return seat.buttons != 0;
 }
 
+void seat_pointer_take_press(void)
+{
+    if (seat.press_owner != PRESS_CLIENT) return;
+    /* the client loses the pointer, the release comes to owbox, and a grab
+       waiting for the client's release begins */
+    seat.press_owner = PRESS_OWBOX;
+    wlr_seat_pointer_notify_clear_focus(server.seat);
+    tablet_tools_leave();
+    if (seat.pgrab_waiting)
+        seat_pointer_grabbed(TRUE);
+}
+
 guint seat_pointer_held_button(void)
 {
     guint b;
@@ -1069,26 +1086,54 @@ static void notify_clear_focus(void)
     wlr_seat_pointer_notify_clear_focus(server.seat);
 }
 
+static void add_press_serial(guint32 serial)
+{
+    if (!serial) return;
+    seat.press_serials[seat.press_serial_next] = serial;
+    seat.press_serial_next = (seat.press_serial_next + 1) %
+        G_N_ELEMENTS(seat.press_serials);
+}
+
+gboolean seat_serial_is_press(guint32 serial)
+{
+    guint i;
+
+    for (i = 0; i < G_N_ELEMENTS(seat.press_serials); ++i)
+        if (serial && seat.press_serials[i] == serial)
+            return TRUE;
+    return FALSE;
+}
+
 static void notify_button(guint32 time, guint32 button,
                           enum wl_pointer_button_state state)
 {
     gboolean press = state == WL_POINTER_BUTTON_STATE_PRESSED;
+    guint32 serial;
 
     if (seat.tool && seat.tool->focused_surface) {
         /* the tip is the left button */
         if (button == BTN_LEFT) {
-            if (press)
+            if (press) {
                 wlr_tablet_v2_tablet_tool_notify_down(seat.tool);
-            else
+                add_press_serial(seat.tool->down_serial);
+            } else
                 wlr_tablet_v2_tablet_tool_notify_up(seat.tool);
-        } else
+        } else {
+            guint i;
+
             wlr_tablet_v2_tablet_tool_notify_button(
                 seat.tool, stylus_button(button),
                 press ? ZWP_TABLET_PAD_V2_BUTTON_STATE_PRESSED :
                 ZWP_TABLET_PAD_V2_BUTTON_STATE_RELEASED);
+            for (i = 0; press && i < seat.tool->num_buttons; ++i)
+                if (seat.tool->pressed_buttons[i] == stylus_button(button))
+                    add_press_serial(seat.tool->pressed_serials[i]);
+        }
         return;
     }
-    wlr_seat_pointer_notify_button(server.seat, time, button, state);
+    serial = wlr_seat_pointer_notify_button(server.seat, time, button, state);
+    if (press)
+        add_press_serial(serial);
 }
 
 static void pointer_update(guint32 time, gboolean motion)

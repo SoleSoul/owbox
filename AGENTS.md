@@ -192,6 +192,9 @@ Pitfalls seen before:
   owbox (a stray waybar stays on the user's session bus as a tray host).
   Keep their PIDs (`$!`) and kill them after `tests/stop.sh`.
 - Protect `rm` of variable paths: `rm -f "${T:?}"/*.png`.
+- Test input changes with a window that draws its own titlebar too (GTK
+  4, `foot -o csd.preferred=client`, tests/gtk4-window.py): it hands its
+  press to owbox to be moved or resized, or to show its window menu.
 - Coordinates in tests depend on the theme and the window's place. Read
   them from `--msg windows` instead of guessing (the frame is at x,y, and
   the titlebar's middle is about y+10).

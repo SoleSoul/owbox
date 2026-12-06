@@ -3746,5 +3746,8 @@ void client_request_moveresize(ObClient *self, guint32 corner)
     if (!seat_pointer_button_held()) return;
     screen_pointer_pos(&x, &y);
     moveresize_start(self, x, y, seat_pointer_held_button(), corner);
+    /* the client asked for it with its press, which is owbox's now */
+    if (moveresize_in_progress)
+        seat_pointer_take_press();
 }
 

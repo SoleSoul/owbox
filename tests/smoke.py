@@ -550,6 +550,60 @@ def test_menus(out):
     check("diagonal moves into a submenu", alive())
 
 
+def test_client_move(out):
+    """A window that draws its own titlebar (GTK 4, here foot) asks owbox to
+    move it with the press it holds, and owbox takes the press"""
+    before = {w["id"] for w in windows(out)}
+    p = subprocess.Popen([os.path.join(HERE, "run.sh"), out, "foot",
+                          "-o", "csd.preferred=client"],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    new = [w for w in wait_windows(out, len(before) + 1)
+           if w["id"] not in before]
+    if not new:
+        check("foot maps", False)
+        p.terminate()
+        return
+    w = new[0]
+    # foot's titlebar is the top of its window
+    x, y = w["x"] + w["width"] // 2, w["y"] + 12
+    inp(out, "move", x, y, "down", "left", "sleep", 200,
+        "move", x + 20, y + 20, "sleep", 100, "move", x + 100, y + 80,
+        "sleep", 300, "up", "left", "sleep", 300)
+    moved = window(out, w["id"])
+    check("a window moves itself from its own titlebar",
+          moved and (moved["x"] - w["x"], moved["y"] - w["y"]) == (100, 80),
+          moved and (moved["x"] - w["x"], moved["y"] - w["y"]))
+    p.terminate()
+    wait_windows(out, len(before))
+
+
+def test_client_window_menu(out):
+    """A window that draws its own titlebar shows the window menu at a right
+    click there, as owbox's titlebar does"""
+    before = {w["id"] for w in windows(out)}
+    p = subprocess.Popen([os.path.join(HERE, "run.sh"), out, sys.executable,
+                          os.path.join(HERE, "gtk4-window.py"), "gtk4"],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    new = [w for w in wait_windows(out, len(before) + 1)
+           if w["id"] not in before]
+    if not new:
+        check("a GTK 4 window maps", False)
+        p.terminate()
+        return
+    w = new[0]
+    time.sleep(0.5)
+    # GTK asks for the menu after the click's release; Iconify is the 6th
+    # entry below the click (the default theme)
+    x, y = w["x"] + 60, w["y"] + 20
+    inp(out, "move", x, y, "click", "right", "sleep", 500,
+        "move", x + 40, y + 125, "click", "left", "sleep", 500)
+    w = window(out, w["id"])
+    check("a right click on a window's own titlebar shows its menu there",
+          w and w["iconic"], w)
+    p.terminate()
+    wait_windows(out, len(before))
+
+
 def test_share_menu_press(out):
     """A grab that begins while a window holds a button waits for the
     release, which goes to the window (Wayland's implicit grab): Chrome asks
@@ -901,6 +955,8 @@ def main():
         test_panels(out)
         test_bars(out)
         test_menus(out)
+        test_client_move(out)
+        test_client_window_menu(out)
         test_share_menu_press(out)
         test_openbox(out)
         test_openbox_placement(out)

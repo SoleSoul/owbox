@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Windows that draw their own titlebar, such as GTK 4 applications, move
+  and resize from it again (broken in 0.8.2).
+- Their window menu opens at a right click on the titlebar, as owbox's
+  own titlebar does: a quick click showed it at the window's corner.
+
 ## 0.8.2 (2026-12-05)
 
 - Choosing a window or screen to share from Chrome works: Chrome asks

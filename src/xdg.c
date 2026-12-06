@@ -676,8 +676,8 @@ static void handle_request_show_window_menu(struct wl_listener *l,
     struct wlr_xdg_toplevel_show_window_menu_event *ev = data;
     gint px, py;
 
-    ob_debug("Window menu requested by %s at %d,%d (button held %d)",
-             x->client->title, ev->x, ev->y, seat_pointer_button_held());
+    ob_debug("Window menu requested by %s at %d,%d (with a click %d)",
+             x->client->title, ev->x, ev->y, seat_serial_is_press(ev->serial));
 
     if (!x->client->managed) return;
     /* client side decorations ask for the window menu, show Openbox's */
@@ -685,7 +685,10 @@ static void handle_request_show_window_menu(struct wl_listener *l,
         x->toplevel->base->geometry.x + ev->x;
     py = x->client->frame->area.y + x->client->frame->size.top -
         x->toplevel->base->geometry.y + ev->y;
-    menu_show_client_menu(x->client, px, py);
+    /* opened with a click, at the click, as ShowMenu does for a mouse
+       binding, or with a key (GTK's Alt+Space), at the window's corner */
+    menu_show_client_menu(x->client, px, py,
+                          seat_serial_is_press(ev->serial));
 }
 
 static void handle_set_title(struct wl_listener *l, void *data)

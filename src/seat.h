@@ -58,6 +58,13 @@ void seat_pointer_warp(gint x, gint y);
 /*! Is a button held down, and which (X numbering) */
 gboolean seat_pointer_button_held(void);
 guint seat_pointer_held_button(void);
+/*! Is @serial that of a button press sent to a client (recently): a
+  client's request with it was made with a click */
+gboolean seat_serial_is_press(guint32 serial);
+/*! The client gives the press it holds to owbox, to be moved or resized
+  (xdg_toplevel.move and resize, _NET_WM_MOVERESIZE) or for its window
+  menu (xdg_toplevel.show_window_menu) */
+void seat_pointer_take_press(void);
 /*! Send the button press that mouse.c is holding back to the client, this is
   the ReplayPointer of X */
 void seat_pointer_replay_press(void);

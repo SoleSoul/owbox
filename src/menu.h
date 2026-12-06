@@ -186,7 +186,8 @@ void menu_show(gchar *name, const GravityPoint *pos, gint monitor,
                struct _ObClient *client);
 /*! Show the client-menu for a client at a position, for clients asking for
   their window menu */
-void menu_show_client_menu(struct _ObClient *client, gint x, gint y);
+void menu_show_client_menu(struct _ObClient *client, gint x, gint y,
+                           gboolean mouse);
 gboolean menu_hide_delay_reached(void);
 void menu_hide_delay_reset(void);
 

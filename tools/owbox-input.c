@@ -92,8 +92,11 @@ static void move_to(int x, int y)
 {
     cur_x = x;
     cur_y = y;
-    zwlr_virtual_pointer_v1_motion_absolute(pointer, now(), x, y,
-                                            ext_w, ext_h);
+    /* to the middle of the pixel: the compositor turns the position into a
+       fraction of the extent and back, and its rounding error at the
+       pixel's edge could put the pointer in the pixel before */
+    zwlr_virtual_pointer_v1_motion_absolute(pointer, now(), 2 * x + 1,
+                                            2 * y + 1, 2 * ext_w, 2 * ext_h);
     zwlr_virtual_pointer_v1_frame(pointer);
     wl_display_roundtrip(display);
 }
