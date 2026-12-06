@@ -6,6 +6,9 @@
   `ddcutil`, and change the monitor you're on. owbox Settings' Displays
   page has a brightness slider for each monitor, or says why it can't set
   it.
+- owbox Settings has a Sound page: the output and input devices, their
+  volume and mute, and the input's level. It works with PipeWire and
+  PulseAudio, and follows changes made elsewhere.
 - Windows that draw their own titlebar, such as GTK 4 applications, move
   and resize from it again (broken in 0.8.2).
 - Their window menu opens at a right click on the titlebar, as owbox's

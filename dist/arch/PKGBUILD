@@ -23,7 +23,7 @@ optdepends=('xorg-xwayland: X applications'
             'grim: screenshots (Print Screen)'
             'slurp: screenshots of an area'
             'wl-clipboard: screenshots copied to the clipboard'
-            'libpulse: the volume keys (pactl)'
+            "libpulse: the volume keys and owbox Settings' Sound page (pactl)"
             'playerctl: the media keys'
             "brightnessctl: the brightness keys (a laptop's screen)"
             'ddcutil: the brightness of external monitors'

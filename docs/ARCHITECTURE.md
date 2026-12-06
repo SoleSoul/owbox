@@ -53,7 +53,8 @@ settings/           owbox Settings (Python, GTK 4): rcxml.py edits rc.xml
                     GTK's settings.ini, qt5ct/qt6ct, their own title bars),
                     autostart.py, services.py and panels.py what starts
                     with the session, brightness.py a monitor's brightness
-                    (through data/owbox-brightness), app.py the window,
+                    (through data/owbox-brightness), sound.py the sound
+                    devices (through pactl), app.py the window,
                     page_*.py its pages
 tools/              theme renderer, test input tool, helper scripts
 tests/              headless test scripts and the smoke test

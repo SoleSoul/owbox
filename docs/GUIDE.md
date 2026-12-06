@@ -117,7 +117,7 @@ protocols. (Packages are in the official repositories unless marked AUR.)
 | Screenshots | `grim`, `slurp` | | Print Screen, Alt+Print Screen (the window) and Shift+Print Screen (an area) run `owbox-screenshot`, which uses them. |
 | Clipboard | `wl-clipboard`, `wl-clip-persist` | `cliphist` | *wl-clip-persist* keeps copied text after the program it came from closes. |
 | Volume, media and brightness keys | `libpulse` (*pactl*), `playerctl`, `brightnessctl`, `ddcutil` | | The default bindings use them. *ddcutil* sets the brightness of external monitors over DDC/CI, from the keys and owbox Settings' *Displays* page; some monitors need DDC/CI turned on in their own menu. |
-| Audio settings | `pavucontrol` | | |
+| Audio settings | `pavucontrol` | `pwvucontrol` | owbox Settings' *Sound* page chooses the devices and sets their volume; *pavucontrol* sets each application's volume and the devices' profiles. |
 | Network | `network-manager-applet` | `iwgtk` (AUR) | For [NetworkManager](https://wiki.archlinux.org/title/NetworkManager) or [iwd](https://wiki.archlinux.org/title/Iwd). |
 | Bluetooth | `blueman` | | |
 | Night light | `wlsunset` | `gammastep` | |

@@ -27,13 +27,14 @@ from .page_windows import WindowsPages  # noqa: E402
 from .page_input import InputPages  # noqa: E402
 from .page_panels import PanelsPages  # noqa: E402
 from .page_autostart import AutostartPages  # noqa: E402
+from .page_sound import SoundPages  # noqa: E402
 
 
 APP_ID = "org.owbox.Settings"
 
 
 class SettingsWindow(LookPages, WindowsPages, PanelsPages, InputPages,
-                     AutostartPages, Gtk.ApplicationWindow):
+                     SoundPages, AutostartPages, Gtk.ApplicationWindow):
     def __init__(self, app, path):
         super().__init__(application=app, title=_("owbox Settings"))
         self.set_default_size(820, 620)
@@ -67,6 +68,7 @@ class SettingsWindow(LookPages, WindowsPages, PanelsPages, InputPages,
                  ("panels", _("Launcher & Panels"),
                   self.page_panels),
                  ("displays", _("Displays"), self.page_displays),
+                 ("sound", _("Sound"), self.page_sound),
                  ("desktops", _("Desktops"), self.page_desktops),
                  ("keyboard", _("Keyboard"), self.page_keyboard),
                  ("mouse", _("Mouse & Touchpad"), self.page_mouse),
@@ -229,6 +231,13 @@ class SettingsApp(Gtk.Application):
         # theme, which follows the preference without that (libadwaita
         # applications look like it anyway).  See docs/WORKAROUNDS.md.
         Gtk.Settings.get_default().set_property("gtk-theme-name", "Adwaita")
+
+    def do_shutdown(self):
+        # the window may be left undestroyed: stop its helper processes
+        for win in self.get_windows():
+            if isinstance(win, SettingsWindow):
+                win.sound_stop()
+        Gtk.Application.do_shutdown(self)
 
     def do_activate(self):
         win = self.props.active_window

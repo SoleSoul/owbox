@@ -164,6 +164,7 @@ def main():
 
     check_autostart(tmp)
     check_brightness(tmp)
+    check_sound(tmp)
 
     # owbox reads the result without complaints
     owbox = os.path.join(ROOT, "build", "owbox")
@@ -194,7 +195,7 @@ def main():
     subprocess.run([os.path.join(HERE, "stop.sh"), out])
     check("the window shows every page", r.stdout.strip() ==
           "pages: theme appearance applications windows panels displays "
-          "desktops keyboard mouse keys autostart\n"
+          "sound desktops keyboard mouse keys autostart\n"
           "the panels key keeps its launcher: owbox-launcher" and
           "Traceback" not in r.stderr,
           r.stdout + r.stderr[-2000:])
@@ -375,6 +376,74 @@ def check_brightness(tmp):
     check("a monitor with the ddcci driver uses its backlight device",
           r[0] == 0 and r[2].startswith("ddcci4 "), r)
     check("which isn't a laptop screen's", brightness("get", "eDP-1")[0] == 3)
+
+
+SINKS = """[
+ {"name": "analog", "description": "Built-in Audio", "mute": false,
+  "volume": {"front-left": {"value": 32768}, "front-right": {"value": 16384}},
+  "ports": [{"name": "speaker", "description": "Speakers",
+             "availability": "availability unknown"},
+            {"name": "headphones", "description": "Headphones",
+             "availability": "not available"},
+            {"name": "line", "description": "Line Out",
+             "availability": "available"}],
+  "active_port": "line", "properties": {"device.class": "sound"}},
+ {"name": "hdmi", "description": "HDMI", "mute": true,
+  "volume": {"mono": {"value": 0}},
+  "ports": [{"name": "hdmi-out", "description": "HDMI",
+             "availability": "not available"}],
+  "active_port": "hdmi-out", "properties": {}}
+]"""
+
+SOURCES = """[
+ {"name": "analog.monitor", "description": "Monitor of Built-in Audio",
+  "mute": false, "volume": {"mono": {"value": 65536}}, "ports": [],
+  "properties": {"device.class": "monitor"}},
+ {"name": "mic", "description": "Microphone", "mute": false,
+  "volume": {"mono": {"value": 65536}}, "ports": [], "properties": {}}
+]"""
+
+
+def check_sound(tmp):
+    """The Sound page's devices, and what it asks the sound server"""
+    from owbox_settings import sound
+    sinks = sound.parse_devices(SINKS)
+    sources = sound.parse_devices(SOURCES)
+    check("a sink's monitor isn't an input",
+          [d["name"] for d in sources] == ["mic"])
+    choices = sound.choices(sinks)
+    check("a device's plugged ports are choices, an unplugged device says so",
+          choices == [("analog", "speaker", "Speakers – Built-in Audio"),
+                      ("analog", "line", "Line Out – Built-in Audio"),
+                      ("hdmi", None, "HDMI (unplugged)")], choices)
+    check("the default device's active port is chosen",
+          sound.current_choice(sinks, choices, "analog") == 1 and
+          sound.current_choice(sinks, choices, "hdmi") == 2 and
+          sound.current_choice(sinks, choices, "gone") is None)
+    check("the volume is the loudest channel's", sound.percent(sinks[0]) == 50)
+    check("setting it keeps the balance",
+          sound.scaled(sinks[0], 100) == [65536, 32768] and
+          sound.scaled(sinks[1], 40) == [26214])
+
+    bindir = os.path.join(tmp, "sound-bin")
+    os.makedirs(bindir)
+    calls = os.path.join(tmp, "pactl-calls")
+    with open(os.path.join(bindir, "pactl"), "w") as f:
+        f.write('#!/bin/sh\necho "$*" >> "%s"\n' % calls)
+    os.chmod(os.path.join(bindir, "pactl"), 0o755)
+    path = os.environ["PATH"]
+    os.environ["PATH"] = bindir + os.pathsep + path
+    try:
+        sound.choose("sink", "analog", "speaker")
+        sound.set_volume("sink", sinks[0], 80)
+        sound.set_mute("source", "mic", True)
+    finally:
+        os.environ["PATH"] = path
+    check("choosing, the volume and muting go to pactl",
+          open(calls).read().splitlines() == [
+              "set-default-sink analog", "set-sink-port analog speaker",
+              "set-sink-volume analog 52429 26214",
+              "set-source-mute mic 1"], open(calls).read())
 
 
 def check_autostart(tmp):

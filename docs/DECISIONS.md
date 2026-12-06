@@ -184,6 +184,12 @@ on (as Openbox's active monitor), since a desktop's monitors each have
 their own. The brightness isn't in rc.xml: the monitors keep it, and
 systemd-backlight restores a laptop's.
 
+**The Sound page goes through pactl**, PulseAudio's API, which PipeWire
+serves too, so it works with either, needs nothing the volume keys don't,
+and follows changes with `pactl subscribe`. It does what a desktop's sound
+settings do (the devices, their volume, the input's level); pavucontrol
+keeps each application's volume and the profiles.
+
 **Super alone is a tap binding** (`<keybind key="Super_L" tap="yes">`), run
 when the key is released with nothing pressed in between. Openbox runs a
 binding of a modifier on its press, which breaks every Super+key binding,
