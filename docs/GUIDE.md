@@ -120,6 +120,8 @@ protocols. (Packages are in the official repositories unless marked AUR.)
 | Audio settings | `pavucontrol` | `pwvucontrol` | owbox Settings' *Sound* page chooses the devices and sets their volume; *pavucontrol* sets each application's volume and the devices' profiles. |
 | Network | `network-manager-applet` | `iwgtk` (AUR) | For [NetworkManager](https://wiki.archlinux.org/title/NetworkManager) or [iwd](https://wiki.archlinux.org/title/Iwd). |
 | Bluetooth | `blueman` | | |
+| Camera settings | `cameractrls` | `guvcview` | Exposure, white balance, focus and the like (the camera's V4L2 controls). Cameras forget them when unplugged or restarted: turned on in *cameractrls*, its service sets the first preset again whenever the camera appears. |
+| Firmware updates | `fwupd`, `gnome-firmware` | | Updates the firmware of the computer and devices from the [LVFS](https://fwupd.org/). Enable `fwupd-refresh.timer` to check for new firmware every day; `fwupdmgr` does the same on the command line. See [fwupd](https://wiki.archlinux.org/title/Fwupd). |
 | Night light | `wlsunset` | `gammastep` | |
 | Monitor profiles | `kanshi` | `wdisplays` | owbox Settings sets the monitors; *kanshi* switches between setups automatically. |
 | File manager | `thunar` | `pcmanfm-qt`, `nautilus` | Super+E opens the home folder with the default one. |
