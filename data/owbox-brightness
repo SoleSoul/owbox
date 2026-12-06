@@ -1,31 +1,245 @@
 #!/bin/sh
-# Change the screen's brightness, and show it in a notification that
-# replaces the last one.
+# Get or change the brightness of a monitor.
 #
-#   owbox-brightness up|down
+#   owbox-brightness up|down [OUTPUT]   by 5%, and show it in a notification
+#                                       that replaces the last one
+#   owbox-brightness set OUTPUT PERCENT
+#   owbox-brightness get OUTPUT         prints the percentage
 #
-# The default brightness key bindings run this.  It uses brightnessctl, and
-# doesn't go all the way down to black.
+# OUTPUT is the monitor's name in owbox (eDP-1, DP-2, as `owbox --msg
+# outputs` lists them).  `up` and `down` change the monitor the user is on
+# when it isn't given.  The default brightness key bindings run them, owbox
+# Settings' Displays page runs `get` and `set`.
+#
+# A laptop's screen is set through its backlight device in the kernel, with
+# brightnessctl (which goes through logind, without root).  An external
+# monitor is set over DDC/CI with ddcutil, or through the backlight device
+# that the ddcci kernel driver gives it.  It doesn't go all the way down to
+# black.
+#
+# When the brightness can't be set, the exit status says why:
+#   3  it isn't an external monitor, and has no backlight device (a laptop's
+#      screen without one, or an output that isn't a monitor: owbox in a
+#      window, or headless)
+#   4  ddcutil isn't installed (for an external monitor)
+#   5  the monitor doesn't answer DDC/CI (it may be off in the monitor's
+#      own menu, or not supported by the monitor, its cable or the driver)
+#   6  ddcutil can't open the I2C devices (the i2c-dev module isn't loaded,
+#      or no access)
 
 step=5
+# the tests give a /sys and /dev of their own
+sys=${OWBOX_TEST_ROOT:-}/sys
+devfs=${OWBOX_TEST_ROOT:-}/dev
+run=${XDG_RUNTIME_DIR:-/tmp}
+
+usage() {
+    echo "usage: owbox-brightness up|down [OUTPUT]" >&2
+    echo "       owbox-brightness set OUTPUT PERCENT" >&2
+    echo "       owbox-brightness get OUTPUT" >&2
+    exit 2
+}
+
+builtin_screen() {
+    case $1 in eDP-*|LVDS-*|DSI-*) return 0 ;; esac
+    return 1
+}
+
+# The backlight device for an output: the one the kernel links to its
+# connector, else for a laptop's screen the best one that isn't linked to a
+# connector or a monitor's I2C bus, preferring firmware to platform to raw
+# devices, as the kernel's documentation says.
+backlight() {
+    best= rank=9
+    for b in "$sys"/class/backlight/*; do
+        [ -e "$b/device" ] || continue
+        parent=$(readlink -f "$b/device")
+        name=${parent##*/}
+        case $name in
+            card[0-9]*-*)
+                if [ "${name#card*-}" = "$1" ]; then
+                    echo "${b##*/}"
+                    return 0
+                fi
+                continue ;;
+        esac
+        case $parent in */i2c-[0-9]*) continue ;; esac
+        builtin_screen "$1" || continue
+        case $(cat "$b/type" 2>/dev/null) in
+            firmware) r=1 ;;
+            platform) r=2 ;;
+            *) r=3 ;;
+        esac
+        if [ $r -lt $rank ]; then
+            rank=$r best=${b##*/}
+        fi
+    done
+    [ -n "$best" ] && echo "$best"
+}
+
+# The backlight device that the ddcci driver made on an I2C bus
+ddcci_backlight() {
+    for b in "$sys"/class/backlight/*; do
+        [ -e "$b/device" ] || continue
+        case $(readlink -f "$b/device") in
+            */i2c-"$1"/*) echo "${b##*/}"; return 0 ;;
+        esac
+    done
+    return 1
+}
+
+# The I2C bus of an output's monitor that answers DDC/CI.  Finding them
+# takes ddcutil a while, so they are kept until a monitor changes (the
+# connectors' EDIDs), the bus stops answering ("again"), or a monitor that
+# didn't answer is asked again after a minute (DDC/CI turned on in its menu).
+ddc_bus() {
+    cache=$run/owbox-brightness.ddc
+    key=$(cat "$sys"/class/drm/card*-*/edid 2>/dev/null | cksum)
+    if [ "$2" = again ] || [ "$(head -n1 "$cache" 2>/dev/null)" != "$key" ]
+    then
+        ddc_detect "$key"
+    fi
+    bus=$(awk -v o="$1" 'NR > 1 && $1 == o { print $2; exit }' "$cache")
+    if [ -z "$bus" ] && [ -z "$(find "$cache" -newermt '1 minute ago')" ]; then
+        ddc_detect "$key"
+        bus=$(awk -v o="$1" 'NR > 1 && $1 == o { print $2; exit }' "$cache")
+    fi
+    echo "$bus"
+}
+
+ddc_detect() {
+    {
+        echo "$1"
+        ddcutil detect --terse 2>/dev/null | awk '
+            /^Display / { ok = 1; next }
+            /^[^ ]/ { ok = 0 }
+            ok && /I2C bus:/ { sub(".*/i2c-", ""); bus = $0 }
+            ok && /DRM connector:/ {
+                c = $NF; sub("^card[0-9]+-", "", c); print c, bus }'
+    } > "$cache.tmp" && mv "$cache.tmp" "$cache"
+}
+
+# Find how to set an output's brightness: sets dev (a backlight device) or
+# bus (DDC/CI), or exits with the reason
+find_device() {
+    dev=$(backlight "$1") bus=
+    [ -n "$dev" ] && return 0
+    builtin_screen "$1" && exit 3
+    set -- "$1" "$2" "$sys"/class/drm/card*-"$1"
+    [ -e "$3" ] || exit 3
+    command -v ddcutil >/dev/null 2>&1 || exit 4
+    readable=
+    for i in "$devfs"/i2c-*; do
+        [ -r "$i" ] && [ -w "$i" ] && readable=1
+    done
+    [ -n "$readable" ] || exit 6
+    bus=$(ddc_bus "$1" "$2")
+    [ -n "$bus" ] || exit 5
+    dev=$(ddcci_backlight "$bus") && bus=
+    return 0
+}
+
+# DDC/CI's brightness (VCP feature 10): sets cur and max
+ddc_get() {
+    set -- $(ddcutil --bus "$bus" getvcp 10 --brief 2>/dev/null)
+    # VCP 10 C current maximum
+    [ "$3" = C ] && [ "${5:-0}" -gt 0 ] || return 1
+    cur=$4 max=$5
+}
+
+# Get the brightness of an output in percent, finding its monitor again when
+# DDC/CI fails, in case it has moved
+get_percent() {
+    find_device "$1"
+    if [ -n "$dev" ]; then
+        brightnessctl -m -d "$dev" info | head -n1 | cut -d, -f4 | tr -d %
+        return
+    fi
+    if ! ddc_get; then
+        find_device "$1" again
+        [ -n "$dev" ] && { get_percent "$1"; return; }
+        ddc_get || exit 1
+    fi
+    echo $(((cur * 100 + max / 2) / max))
+}
+
+# Set it: "+5", "-5" or a percentage, and put the new one in p
+set_percent() {
+    case $2 in
+        +*) bl=${2#+}%+ ;;
+        -*) bl=${2#-}%- ;;
+        *) bl=$2% ;;
+    esac
+    find_device "$1"
+    if [ -n "$dev" ]; then
+        p=$(brightnessctl -m -d "$dev" --min-value=1 set "$bl" |
+            head -n1 | cut -d, -f4 | tr -d %)
+        return
+    fi
+    if ! ddc_get; then
+        find_device "$1" again
+        [ -n "$dev" ] && { set_percent "$@"; return; }
+        ddc_get || exit 1
+    fi
+    case $2 in
+        [+-]*) v=$((cur + ${2%%[0-9]*}(${2#[+-]} * max + 50) / 100)) ;;
+        *) v=$((($2 * max + 50) / 100)) ;;
+    esac
+    [ $v -lt 0 ] && v=0
+    [ $v -gt "$max" ] && v=$max
+    ddcutil --bus "$bus" --noverify setvcp 10 "$v" >/dev/null || return 1
+    p=$(((v * 100 + max / 2) / max))
+}
+
+# The monitor the user is on
+current_output() {
+    timeout 2 owbox --msg outputs 2>/dev/null | grep '"current":true' |
+        sed -n 's/^{"name":"\([^"]*\)".*/\1/p' | head -n1
+}
+
+notify() {
+    command -v notify-send >/dev/null 2>&1 || return 0
+    idfile=$run/owbox-brightness.id
+    id=$(cat "$idfile" 2>/dev/null)
+    notify-send -a owbox -u low -t 1500 -e -p -i display-brightness \
+        ${id:+-r "$id"} -h "int:value:$1" \
+        -h string:x-canonical-private-synchronous:owbox-brightness \
+        "Brightness $1%" > "$idfile.tmp" 2>/dev/null &&
+        mv "$idfile.tmp" "$idfile"
+}
+
+# One at a time: key repeat and a dragged slider run this quickly, and a
+# monitor's I2C bus takes one command at a time
+if command -v flock >/dev/null 2>&1; then
+    exec 9> "$run/owbox-brightness.lock"
+    flock 9
+fi
 
 case $1 in
-    up)   change="+$step%" ;;
-    down) change="$step%-" ;;
+    up|down)
+        [ $# -le 2 ] || usage
+        [ "$1" = up ] && change=+$step || change=-$step
+        output=${2:-$(current_output)}
+        if [ -z "$output" ]; then
+            # without owbox (or an older one): the first backlight device
+            out=$(brightnessctl -m --min-value=1 set "${change#[+-]}%${change%%[0-9]*}") ||
+                exit 1
+            p=$(echo "$out" | head -n1 | cut -d, -f4 | tr -d %)
+        else
+            set_percent "$output" "$change" || exit 1
+        fi
+        notify "$p"
+        ;;
+    set)
+        [ $# -eq 3 ] || usage
+        case $3 in ''|*[!0-9]*) usage ;; esac
+        [ "$3" -le 100 ] || usage
+        set_percent "$2" "$3"
+        ;;
+    get)
+        [ $# -eq 2 ] || usage
+        get_percent "$2"
+        ;;
     *)
-        echo "usage: owbox-brightness up|down" >&2
-        exit 2 ;;
+        usage ;;
 esac
-
-# the machine-readable output: device,class,current,percent,max
-out=$(brightnessctl -m --min-value=1 set "$change") || exit 1
-p=$(echo "$out" | head -n1 | cut -d, -f4 | tr -d %)
-
-command -v notify-send >/dev/null 2>&1 || exit 0
-idfile=${XDG_RUNTIME_DIR:-/tmp}/owbox-brightness.id
-id=$(cat "$idfile" 2>/dev/null)
-notify-send -a owbox -u low -t 1500 -e -p -i display-brightness \
-    ${id:+-r "$id"} -h "int:value:$p" \
-    -h string:x-canonical-private-synchronous:owbox-brightness \
-    "Brightness $p%" > "$idfile.tmp" 2>/dev/null && mv "$idfile.tmp" "$idfile"
-exit 0

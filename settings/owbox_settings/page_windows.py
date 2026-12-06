@@ -18,6 +18,7 @@ from gi.repository import Gtk  # noqa: E402
 
 from .rcxml import q  # noqa: E402
 from .widgets import label, row, section, page_box  # noqa: E402
+from .brightness import BrightnessRow  # noqa: E402
 
 
 class WindowsPages:
@@ -144,6 +145,7 @@ class WindowsPages:
 
             box.append(row(_("On"), self.switch(base + "enabled",
                                                 o["enabled"])))
+            box.append(BrightnessRow(name))
             modes, seen = [], set()
             for m in o.get("modes", []):
                 value = "%dx%d@%.3f" % (m["width"], m["height"],

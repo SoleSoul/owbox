@@ -142,7 +142,10 @@ static void list_outputs(GString *out)
         "normal", "90", "180", "270", "flipped", "flipped-90",
         "flipped-180", "flipped-270"
     };
-    ObOutput *o;
+    ObOutput *o, *current;
+
+    /* the monitor that the user is on, where the brightness keys work */
+    current = output_count() ? output_nth(screen_monitor_current()) : NULL;
 
     wl_list_for_each(o, &server.outputs, link) {
         struct wlr_output *w = o->wlr_output;
@@ -157,10 +160,12 @@ static void list_outputs(GString *out)
         json_string(out, w->model);
         g_string_append_printf(out,
             ",\"enabled\":%s,\"power\":%s,\"x\":%d,\"y\":%d,\"width\":%d,"
-            "\"height\":%d,\"refresh\":%d,\"scale\":%g,\"transform\":",
+            "\"height\":%d,\"refresh\":%d,\"scale\":%g,\"current\":%s,"
+            "\"transform\":",
             w->enabled || o->powered_off ? "true" : "false",
             o->powered_off ? "false" : "true", o->area.x, o->area.y,
-            w->width, w->height, w->refresh, w->scale);
+            w->width, w->height, w->refresh, w->scale,
+            o == current ? "true" : "false");
         json_string(out, transforms[w->transform & 7]);
         g_string_append(out, ",\"modes\":[");
         wl_list_for_each(m, &w->modes, link) {

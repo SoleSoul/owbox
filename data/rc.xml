@@ -343,8 +343,9 @@
 
   <!-- Keybindings for the keyboard's media keys, and screenshots.
        owbox-volume and owbox-brightness change the level and show it in a
-       notification.  They need pactl (PulseAudio or PipeWire) and
-       brightnessctl, the media keys need playerctl -->
+       notification.  They need pactl (PulseAudio or PipeWire), and
+       brightnessctl for a laptop's screen or ddcutil for external monitors,
+       the media keys need playerctl -->
   <keybind key="XF86AudioRaiseVolume">
     <action name="Execute"><command>owbox-volume up</command></action>
   </keybind>

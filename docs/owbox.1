@@ -15,7 +15,10 @@ owbox \- a stacking Wayland compositor based on Openbox
 \fBup\fR|\fBdown\fR|\fBmute\fR|\fBmic-mute\fR
 .br
 .B owbox-brightness
-\fBup\fR|\fBdown\fR
+\fBup\fR|\fBdown\fR [\fIoutput\fR]
+.br
+.B owbox-brightness
+\fBget\fR \fIoutput\fR | \fBset\fR \fIoutput percent\fR
 .SH DESCRIPTION
 .B owbox
 is a Wayland compositor built from Openbox's window management code.  It
@@ -152,6 +155,11 @@ an application asks to keep them on, and the screen is locked then, before suspe
 .PP
 \fBowbox\-volume\fR and \fBowbox\-brightness\fR, which the volume and
 brightness keys run, change the level and show it in a notification.
+\fBowbox\-brightness\fR changes the monitor the user is on, or the
+\fIoutput\fR given (as \fBowbox \-\-msg outputs\fR names it): a
+laptop's screen through its backlight device with \fBbrightnessctl\fR(1),
+an external monitor over DDC/CI with \fBddcutil\fR(1).  \fBget\fR and
+\fBset\fR read and set it in percent.
 .SH SCREENSHOTS
 \fBowbox\-screenshot\fR saves a screenshot with \fBgrim\fR(1) in
 \fIPictures/Screenshots\fR and copies it to the clipboard: of every

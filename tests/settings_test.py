@@ -163,6 +163,7 @@ def main():
           "[Fonts]\nfixed=x\n", qt)
 
     check_autostart(tmp)
+    check_brightness(tmp)
 
     # owbox reads the result without complaints
     owbox = os.path.join(ROOT, "build", "owbox")
@@ -174,6 +175,10 @@ def main():
     log = open(os.path.join(out, "owbox.log"), errors="replace").read()
     check("owbox loads it", "Loaded config file " + path in log and
           "syntax error" not in log.lower())
+    r = subprocess.run([os.path.join(HERE, "run.sh"), out, owbox, "--msg",
+                        "outputs"], capture_output=True, text=True, timeout=10)
+    check("the current monitor, for the brightness keys",
+          r.stdout.count('"current":true') == 1, r.stdout)
 
     # owbox Settings' window, in that owbox, builds and shows every page
     cfg = os.path.join(tmp, "window-config")
@@ -200,6 +205,176 @@ def main():
         print("output in", tmp)
     print("%d failed" % len(failures) if failures else "all passed")
     return 1 if failures else 0
+
+
+BRIGHTNESSCTL = r"""#!/bin/sh
+# brightnessctl -m -d DEV info | brightnessctl -m -d DEV --min-value=1 set X
+while [ $# -gt 0 ]; do
+    case $1 in
+        -d) dev=$2; shift ;;
+        -m|-q|--min-value=*) ;;
+        *) break ;;
+    esac
+    shift
+done
+echo "$dev $*" >> "$OWBOX_TEST_ROOT/calls"
+b=$OWBOX_TEST_ROOT/sys/class/backlight/${dev:?}
+max=$(cat "$b/max_brightness") cur=$(cat "$b/brightness")
+case $1 in
+    set) case $2 in
+             *%+) cur=$((cur + ${2%%%*} * max / 100)) ;;
+             *%-) cur=$((cur - ${2%%%*} * max / 100)) ;;
+             *%) cur=$((${2%\%} * max / 100)) ;;
+         esac
+         [ $cur -lt 1 ] && cur=1
+         [ $cur -gt $max ] && cur=$max
+         echo $cur > "$b/brightness" ;;
+esac
+echo "$dev,backlight,$cur,$((cur * 100 / max))%,$max"
+"""
+
+DDCUTIL = r"""#!/bin/sh
+# ddcutil detect --terse | --bus N getvcp 10 --brief | --bus N setvcp 10 V
+echo "ddcutil $*" >> "$OWBOX_TEST_ROOT/calls"
+case $1 in
+    detect) cat "$OWBOX_TEST_ROOT/detect"; exit ;;
+    --bus) f=$OWBOX_TEST_ROOT/vcp-$2 ;;
+esac
+[ -e "$f" ] || { echo "Bus cannot be used for DDC/CI communication."; exit 1; }
+case $* in
+    *getvcp*) echo "VCP 10 C $(cat "$f") 200" ;;
+    *setvcp*) for v; do :; done; echo "$v" > "$f" ;;
+esac
+"""
+
+DETECT = """Display 1
+   I2C bus:          /dev/i2c-4
+   DRM connector:    card0-DP-1
+   Monitor:          AAA:One:1
+
+Invalid display
+   I2C bus:          /dev/i2c-5
+   DRM connector:    card0-HDMI-A-1
+   Monitor:          BBB:Two:2
+
+"""
+
+
+def check_brightness(tmp):
+    """owbox-brightness, on a fake /sys with laptops' backlight devices and
+    monitors over DDC/CI"""
+    root = os.path.join(tmp, "brightness")
+    sysfs = os.path.join(root, "sys")
+    bindir = os.path.join(root, "bin")
+    run = os.path.join(root, "run")
+    for d in (bindir, run, os.path.join(root, "dev")):
+        os.makedirs(d)
+    for name, text in (("brightnessctl", BRIGHTNESSCTL),
+                       ("ddcutil", DDCUTIL),
+                       ("owbox", "#!/bin/sh\necho '{\"name\":\"DP-1\","
+                        "\"current\":false}'\necho '{\"name\":\"eDP-1\","
+                        "\"current\":true}'\n")):
+        with open(os.path.join(bindir, name), "w") as f:
+            f.write(text)
+        os.chmod(os.path.join(bindir, name), 0o755)
+    open(os.path.join(root, "detect"), "w").write(DETECT)
+    open(os.path.join(root, "vcp-4"), "w").write("100\n")
+    open(os.path.join(root, "dev", "i2c-4"), "w").close()
+    drm = os.path.join(sysfs, "devices", "pci0000:00", "0000:00:02.0")
+    for conn in ("card0-eDP-1", "card0-DP-1", "card0-HDMI-A-1"):
+        os.makedirs(os.path.join(drm, "drm", "card0", conn))
+        os.makedirs(os.path.join(sysfs, "class", "drm"), exist_ok=True)
+        os.symlink(os.path.join(drm, "drm", "card0", conn),
+                   os.path.join(sysfs, "class", "drm", conn))
+        open(os.path.join(drm, "drm", "card0", conn, "edid"), "w").close()
+
+    def backlight(name, kind, parent, cur=50, max=100):
+        d = os.path.join(parent, "backlight", name)
+        os.makedirs(d)
+        os.symlink(parent, os.path.join(d, "device"))
+        for k, v in (("type", kind), ("brightness", cur),
+                     ("max_brightness", max)):
+            open(os.path.join(d, k), "w").write("%s\n" % v)
+        os.makedirs(os.path.join(sysfs, "class", "backlight"),
+                    exist_ok=True)
+        os.symlink(d, os.path.join(sysfs, "class", "backlight", name))
+        return d
+
+    def remove(name):
+        link = os.path.join(sysfs, "class", "backlight", name)
+        shutil.rmtree(os.path.realpath(link))
+        os.unlink(link)
+
+    env = dict(os.environ, OWBOX_TEST_ROOT=root, XDG_RUNTIME_DIR=run,
+               PATH=bindir + os.pathsep + os.environ["PATH"])
+    script = os.path.join(ROOT, "data", "owbox-brightness")
+
+    def brightness(*args, path=None):
+        if os.path.exists(os.path.join(root, "calls")):
+            os.unlink(os.path.join(root, "calls"))
+        r = subprocess.run([script] + list(args), capture_output=True,
+                           text=True, env=dict(env, PATH=path or env["PATH"]),
+                           timeout=30)
+        calls = open(os.path.join(root, "calls")).read() \
+            if os.path.exists(os.path.join(root, "calls")) else ""
+        return r.returncode, r.stdout.strip(), calls
+
+    # a laptop whose screen's backlight device is linked to the connector,
+    # and the firmware's that isn't
+    backlight("acpi_video0", "firmware", os.path.join(sysfs, "devices",
+                                                      "LNXVIDEO:00"))
+    backlight("intel_backlight", "raw",
+              os.path.join(drm, "drm", "card0", "card0-eDP-1"), 300, 600)
+    r = brightness("get", "eDP-1")
+    check("a laptop's screen uses its connector's backlight",
+          r[:2] == (0, "50") and r[2].startswith("intel_backlight "), r)
+    r = brightness("up")
+    check("the keys change the current monitor",
+          r[0] == 0 and r[2] == "intel_backlight set 5%+\n", r)
+    remove("intel_backlight")
+    backlight("nvidia_0", "raw", drm)
+    r = brightness("get", "eDP-1")
+    check("else firmware's before a GPU's that isn't linked",
+          r[0] == 0 and r[2].startswith("acpi_video0 "), r)
+    remove("acpi_video0")
+    r = brightness("set", "eDP-1", "30")
+    check("else the GPU's", r[0] == 0 and r[2] == "nvidia_0 set 30%\n", r)
+    remove("nvidia_0")
+    check("a laptop's screen without a backlight device",
+          brightness("get", "eDP-1")[0] == 3)
+
+    # external monitors
+    r = brightness("get", "DP-1")
+    check("a monitor's brightness over DDC/CI", r[:2] == (0, "50") and
+          "ddcutil --bus 4 getvcp 10 --brief" in r[2], r)
+    r = brightness("set", "DP-1", "30")
+    check("is set over DDC/CI", r[0] == 0 and
+          open(os.path.join(root, "vcp-4")).read() == "60\n", r)
+    r = brightness("down", "DP-1")
+    check("and changed by the keys", r[0] == 0 and
+          open(os.path.join(root, "vcp-4")).read() == "50\n", r)
+    check("the monitors on DDC/CI are kept",
+          "detect" not in brightness("get", "DP-1")[2])
+    r = brightness("get", "HDMI-A-1")
+    check("a monitor that doesn't answer DDC/CI", r[0] == 5, r)
+    check("an output that isn't a monitor",
+          brightness("get", "HEADLESS-1")[0] == 3)
+    os.makedirs(os.path.join(root, "nobin"))
+    for tool in ("sh", "cat", "readlink", "awk", "cksum", "head", "find",
+                 "mv", "flock", "cut", "tr"):
+        os.symlink(shutil.which(tool), os.path.join(root, "nobin", tool))
+    r = brightness("get", "DP-1", path=os.path.join(root, "nobin"))
+    check("without ddcutil", r[0] == 4, r)
+    os.unlink(os.path.join(root, "dev", "i2c-4"))
+    check("without access to I2C", brightness("get", "DP-1")[0] == 6)
+    open(os.path.join(root, "dev", "i2c-4"), "w").close()
+    # the ddcci driver's backlight device on the monitor's bus
+    backlight("ddcci4", "raw", os.path.join(
+        drm, "i2c-4", "4-0037", "ddcci4"))
+    r = brightness("get", "DP-1")
+    check("a monitor with the ddcci driver uses its backlight device",
+          r[0] == 0 and r[2].startswith("ddcci4 "), r)
+    check("which isn't a laptop screen's", brightness("get", "eDP-1")[0] == 3)
 
 
 def check_autostart(tmp):

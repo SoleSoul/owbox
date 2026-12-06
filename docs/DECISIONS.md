@@ -172,6 +172,18 @@ stopped when it exits. Services tied to the graphical session (portals,
 gvfs, panels run as services) then stop at logout instead of serving a
 display that is gone.
 
+**Brightness is set the standard ways, by a script.** A laptop's screen
+through its kernel backlight device, by logind (`brightnessctl`), the one
+linked to the screen's connector first, then firmware, platform and raw
+devices as the kernel's documentation orders them. An external monitor over
+DDC/CI (`ddcutil`, matched to the output by its DRM connector), or through
+the backlight device the ddcci kernel driver makes for it. `owbox-brightness`
+does it for the keys and owbox Settings both, so they agree, and nothing in
+owbox needs root, I2C or a library. The keys change the monitor the user is
+on (as Openbox's active monitor), since a desktop's monitors each have
+their own. The brightness isn't in rc.xml: the monitors keep it, and
+systemd-backlight restores a laptop's.
+
 **Super alone is a tap binding** (`<keybind key="Super_L" tap="yes">`), run
 when the key is released with nothing pressed in between. Openbox runs a
 binding of a modifier on its press, which breaks every Super+key binding,

@@ -302,9 +302,11 @@ Openbox. Pipe menus work too.
 Besides Openbox's defaults and Super+arrows for snapping, the default rc.xml
 binds Super+E to the file manager (`xdg-open ~`), the volume keys to
 `owbox-volume` and the brightness keys to `owbox-brightness`, which change
-the level (with `pactl`, for PulseAudio and PipeWire, and `brightnessctl`)
-and show it in a notification, the media keys to `playerctl`, and Print
-Screen to `owbox-screenshot`: Print for the whole screen, Alt+Print for the
+the level and show it in a notification. The volume keys use `pactl` (for
+PulseAudio and PipeWire). The brightness keys change the monitor the user
+is on: a laptop's screen with `brightnessctl`, an external monitor over
+DDC/CI with `ddcutil`. The media keys run `playerctl`, and Print Screen
+runs `owbox-screenshot`: Print for the whole screen, Alt+Print for the
 focused window, Shift+Print for an area chosen with the mouse (`slurp`).
 Screenshots go to `Pictures/Screenshots` and the clipboard.
 
@@ -359,7 +361,7 @@ with an empty line. The reply's first line is `ok` or `error <message>`.
 | `action <xml>` | runs actions, written as in rc.xml, on the focused window |
 | `windows` | one JSON object per window, bottom to top |
 | `desktops` | `{"current": n, "names": [...]}` |
-| `outputs` | one JSON object per monitor: name, make, model, enabled, power (false while turned off), x, y, width, height, refresh (mHz), scale, transform, modes |
+| `outputs` | one JSON object per monitor: name, make, model, enabled, power (false while turned off), x, y, width, height, refresh (mHz), scale, current (the monitor the user is on: the focused window's, or the pointer's when it moved since), transform, modes |
 | `config-file` | the path of the rc.xml in use |
 | `choose-share [monitors] [windows]` | shows the menu of monitors and/or windows to share (both when neither is given), and replies with `Monitor: <name>` or `Window: <identifier>`, or nothing when cancelled |
 
