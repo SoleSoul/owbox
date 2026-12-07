@@ -580,28 +580,32 @@ def test_client_move(out):
 def test_client_window_menu(out):
     """A window that draws its own titlebar shows the window menu at a right
     click there, as owbox's titlebar does"""
-    before = {w["id"] for w in windows(out)}
+    before_ids = {w["id"] for w in windows(out)}
     p = subprocess.Popen([os.path.join(HERE, "run.sh"), out, sys.executable,
                           os.path.join(HERE, "gtk4-window.py"), "gtk4"],
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    new = [w for w in wait_windows(out, len(before) + 1)
-           if w["id"] not in before]
+    new = [w for w in wait_windows(out, len(before_ids) + 1)
+           if w["id"] not in before_ids]
     if not new:
         check("a GTK 4 window maps", False)
         p.terminate()
         return
     w = new[0]
     time.sleep(0.5)
-    # GTK asks for the menu after the click's release; Iconify is the 6th
-    # entry below the click (the default theme)
-    x, y = w["x"] + 60, w["y"] + 20
-    inp(out, "move", x, y, "click", "right", "sleep", 500,
-        "move", x + 40, y + 125, "click", "left", "sleep", 500)
-    w = window(out, w["id"])
+    # GTK asks for the menu after the click's release.  The click is far
+    # from the window's corner, where the menu would go if it were taken for
+    # one opened with a key, and the menu covers the point below the click
+    # (the menu's size depends on the fonts)
+    x, y = w["x"] + w["width"] - 100, w["y"] + 20
+    before = pixel(out, x + 10, y + 8)
+    inp(out, "move", x, y, "click", "right", "sleep", 500)
+    shown = pixel(out, x + 10, y + 8)
+    inp(out, "key", "Escape", "sleep", 300)
     check("a right click on a window's own titlebar shows its menu there",
-          w and w["iconic"], w)
+          shown != before, (before, shown))
+    check("and Escape closes it", pixel(out, x + 10, y + 8) == before)
     p.terminate()
-    wait_windows(out, len(before))
+    wait_windows(out, len(before_ids))
 
 
 def test_share_menu_press(out):
