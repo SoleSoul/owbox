@@ -165,6 +165,7 @@ def main():
     check_autostart(tmp)
     check_brightness(tmp)
     check_sound(tmp)
+    check_other(tmp)
 
     # owbox reads the result without complaints
     owbox = os.path.join(ROOT, "build", "owbox")
@@ -195,7 +196,7 @@ def main():
     subprocess.run([os.path.join(HERE, "stop.sh"), out])
     check("the window shows every page", r.stdout.strip() ==
           "pages: theme appearance applications windows panels displays "
-          "sound desktops keyboard mouse keys autostart\n"
+          "sound desktops keyboard mouse keys autostart other\n"
           "the panels key keeps its launcher: owbox-launcher" and
           "Traceback" not in r.stderr,
           r.stdout + r.stderr[-2000:])
@@ -444,6 +445,38 @@ def check_sound(tmp):
               "set-default-sink analog", "set-sink-port analog speaker",
               "set-sink-volume analog 52429 26214",
               "set-source-mute mic 1"], open(calls).read())
+
+
+def check_other(tmp):
+    """Other Settings offers the installed program, with its application's
+    name, or names the package to install"""
+    bindir = os.path.join(tmp, "other-bin")
+    apps = os.path.join(tmp, "other-data", "applications")
+    os.makedirs(bindir)
+    os.makedirs(apps)
+    with open(os.path.join(bindir, "iwgtk"), "w") as f:
+        f.write("#!/bin/sh\n")
+    os.chmod(os.path.join(bindir, "iwgtk"), 0o755)
+    with open(os.path.join(apps, "iwgtk.desktop"), "w") as f:
+        f.write("[Desktop Entry]\nType=Application\nName=Wireless\n"
+                "Exec=iwgtk %u\n")
+    code = """if 1:
+        from owbox_settings.page_other import find_program
+        net = [("nm-connection-editor", "network-manager-applet"),
+               ("iwgtk", "iwgtk")]
+        c, p, app = find_program(net)
+        print(c, p, app.get_name() if app else None)
+        print(find_program([("nothing-like-it", "nothing")]))
+    """
+    r = subprocess.run([sys.executable, "-c", code], capture_output=True,
+                       text=True, timeout=30,
+                       cwd=os.path.join(ROOT, "settings"),
+                       env=dict(os.environ, PATH=bindir,
+                                XDG_DATA_HOME=os.path.join(tmp, "nowhere"),
+                                XDG_DATA_DIRS=os.path.join(tmp,
+                                                           "other-data")))
+    check("other settings: the installed program and its application",
+          r.stdout == "iwgtk iwgtk Wireless\nNone\n", r.stdout + r.stderr)
 
 
 def check_autostart(tmp):

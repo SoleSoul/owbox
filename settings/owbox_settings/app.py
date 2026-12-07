@@ -28,13 +28,15 @@ from .page_input import InputPages  # noqa: E402
 from .page_panels import PanelsPages  # noqa: E402
 from .page_autostart import AutostartPages  # noqa: E402
 from .page_sound import SoundPages  # noqa: E402
+from .page_other import OtherPages  # noqa: E402
 
 
 APP_ID = "org.owbox.Settings"
 
 
 class SettingsWindow(LookPages, WindowsPages, PanelsPages, InputPages,
-                     SoundPages, AutostartPages, Gtk.ApplicationWindow):
+                     SoundPages, AutostartPages, OtherPages,
+                     Gtk.ApplicationWindow):
     def __init__(self, app, path):
         super().__init__(application=app, title=_("owbox Settings"))
         self.set_default_size(820, 620)
@@ -73,7 +75,8 @@ class SettingsWindow(LookPages, WindowsPages, PanelsPages, InputPages,
                  ("keyboard", _("Keyboard"), self.page_keyboard),
                  ("mouse", _("Mouse & Touchpad"), self.page_mouse),
                  ("keys", _("Key Bindings"), self.page_keys),
-                 ("autostart", _("Autostart"), self.page_autostart)]
+                 ("autostart", _("Autostart"), self.page_autostart),
+                 ("other", _("Other Settings"), self.page_other)]
         for name, title, build in pages:
             self.stack.add_titled(build(), name, title)
         # rc.xml may have changed since, by hand

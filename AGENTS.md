@@ -192,6 +192,10 @@ Pitfalls seen before:
   owbox (a stray waybar stays on the user's session bus as a tray host).
   Keep their PIDs (`$!`) and kill them after `tests/stop.sh`.
 - Protect `rm` of variable paths: `rm -f "${T:?}"/*.png`.
+- A D-Bus activated application (`DBusActivatable=true`, like
+  gnome-firmware) launched from a test session starts on the user's
+  session bus, with their display. Give the test its own bus
+  (`dbus-run-session`) when it launches applications.
 - Test input changes with a window that draws its own titlebar too (GTK
   4, `foot -o csd.preferred=client`, tests/gtk4-window.py): it hands its
   press to owbox to be moved or resized, or to show its window menu.

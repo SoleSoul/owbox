@@ -52,10 +52,14 @@ user services that belong to the graphical session (for example
 Run `owbox-settings` (also in owbox's root menu). It covers the theme, the
 look of applications (GTK theme, icons, cursor, fonts, light or dark, and
 the buttons and clicks of title bars that applications draw), window
-behavior, the panels, monitors, desktops, keyboard layouts, mouse and
-touchpad, key bindings, idle and locking, and what starts with the session
-(owbox's autostart, XDG autostart applications and systemd user services).
-Changes are saved to `rc.xml` and applied immediately.
+behavior, the panels, monitors and their brightness, sound devices and
+volume, desktops, keyboard layouts, mouse and touchpad, key bindings, idle
+and locking, and what starts with the session (owbox's autostart, XDG
+autostart applications and systemd user services). Changes are saved to
+`rc.xml` and applied immediately. Its *Other Settings* page opens the
+programs recommended in [A complete desktop](#a-complete-desktop) for the
+rest (network, Bluetooth, printers, the camera, firmware updates,
+passwords), or names the package to install.
 
 ### Configuration files
 
@@ -120,6 +124,7 @@ protocols. (Packages are in the official repositories unless marked AUR.)
 | Audio settings | `pavucontrol` | `pwvucontrol` | owbox Settings' *Sound* page chooses the devices and sets their volume; *pavucontrol* sets each application's volume and the devices' profiles. |
 | Network | `network-manager-applet` | `iwgtk` (AUR) | For [NetworkManager](https://wiki.archlinux.org/title/NetworkManager) or [iwd](https://wiki.archlinux.org/title/Iwd). |
 | Bluetooth | `blueman` | | |
+| Printers | `cups`, `system-config-printer` | | See [CUPS](https://wiki.archlinux.org/title/CUPS). |
 | Camera settings | `cameractrls` | `guvcview` | Exposure, white balance, focus and the like (the camera's V4L2 controls). Cameras forget them when unplugged or restarted: turned on in *cameractrls*, its service sets the first preset again whenever the camera appears. |
 | Firmware updates | `fwupd`, `gnome-firmware` | | Updates the firmware of the computer and devices from the [LVFS](https://fwupd.org/). Enable `fwupd-refresh.timer` to check for new firmware every day; `fwupdmgr` does the same on the command line. See [fwupd](https://wiki.archlinux.org/title/Fwupd). |
 | Night light | `wlsunset` | `gammastep` | |
@@ -127,7 +132,7 @@ protocols. (Packages are in the official repositories unless marked AUR.)
 | File manager | `thunar` | `pcmanfm-qt`, `nautilus` | Super+E opens the home folder with the default one. |
 | Screen sharing | `xdg-desktop-portal-wlr`, `wireplumber` | | owbox shows its own menu to choose a monitor or a window. *WirePlumber* is needed even when [PulseAudio](https://wiki.archlinux.org/title/PulseAudio) handles the sound. |
 | Other portals (file choosers) | `xdg-desktop-portal-gtk` | | |
-| Keyring | `gnome-keyring` | | See [GNOME/Keyring](https://wiki.archlinux.org/title/GNOME/Keyring). |
+| Keyring | `gnome-keyring`, `seahorse` | | *seahorse* shows and edits the passwords and keys. See [GNOME/Keyring](https://wiki.archlinux.org/title/GNOME/Keyring). |
 | Input method | `fcitx5` | | For languages typed through an input method, such as Chinese or Japanese. It starts with the session. Wayland applications use it directly; X applications need `export XMODIFIERS=@im=fcitx` in `~/.config/owbox/environment`. See [Fcitx5](https://wiki.archlinux.org/title/Fcitx5). |
 
 ## Tips and tricks

@@ -49,7 +49,8 @@ monitors), and what most Openbox users add on top of it:
   previews), the look of applications (GTK theme, icons, cursor, fonts,
   light or dark, and title bars drawn by applications that match owbox's
   buttons and clicks), windows, displays (and their brightness), sound, desktops, keyboard layouts, mouse and
-  touchpad, key bindings (press the keys, pick the action) and autostart.
+  touchpad, key bindings (press the keys, pick the action) and autostart,
+  and the programs for the rest (network, Bluetooth, printers...).
   It edits the same rc.xml, keeps what it doesn't show, and helps moving
   from Openbox
 - screen sharing (of a monitor or a window) with an Openbox style menu to

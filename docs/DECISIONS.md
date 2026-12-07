@@ -184,6 +184,13 @@ on (as Openbox's active monitor), since a desktop's monitors each have
 their own. The brightness isn't in rc.xml: the monitors keep it, and
 systemd-backlight restores a laptop's.
 
+**owbox Settings sets owbox, and what every desktop's settings must**
+(monitors, sound, input, the look of applications). The rest (network,
+Bluetooth, printers, the camera, firmware, passwords) is left to programs
+made for it, which do it fully: its Other Settings page opens them, or
+names the package to install. That list is GUIDE.md's recommendations,
+kept in step in `page_other.py`.
+
 **The Sound page goes through pactl**, PulseAudio's API, which PipeWire
 serves too, so it works with either, needs nothing the volume keys don't,
 and follows changes with `pactl subscribe`. It does what a desktop's sound

@@ -9,6 +9,9 @@
 - owbox Settings has a Sound page: the output and input devices, their
   volume and mute, and the input's level. It works with PipeWire and
   PulseAudio, and follows changes made elsewhere.
+- owbox Settings' Other Settings page opens the programs for the settings
+  it leaves to them (network, Bluetooth, printers, the camera, firmware
+  updates, passwords, the input method), or names the package to install.
 - Windows that draw their own titlebar, such as GTK 4 applications, move
   and resize from it again (broken in 0.8.2).
 - Their window menu opens at a right click on the titlebar, as owbox's
