@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.0 (2026-12-07)
 
 - The brightness keys work on external monitors, over DDC/CI with
   `ddcutil`, and change the monitor you're on. owbox Settings' Displays
