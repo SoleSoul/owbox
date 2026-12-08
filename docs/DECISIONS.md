@@ -191,6 +191,19 @@ made for it, which do it fully: its Other Settings page opens them, or
 names the package to install. That list is GUIDE.md's recommendations,
 kept in step in `page_other.py`.
 
+**The default applications are set in the standard files**, not in
+rc.xml: `mimeapps.list` (through GIO, as `xdg-mime` writes it) and
+xdg-terminal-exec's `xdg-terminals.list`. Every toolkit, `xdg-open` and
+the portals read them, so one choice holds everywhere, and Openbox has no
+setting of its own to keep. The categories are GNOME's and KDE's: a
+category is one type that chooses the applications offered, and the
+chosen one takes the related types it opens (all `image/` types for an
+image viewer, archives but not the documents that are zip files for an
+archive manager). Only the applications made for the type are offered,
+not those for its parent types (text editors for `text/calendar`).
+`owbox-terminal` reads the terminals' list itself when xdg-terminal-exec
+isn't installed, so the choice works without it.
+
 **The Sound page goes through pactl**, PulseAudio's API, which PipeWire
 serves too, so it works with either, needs nothing the volume keys don't,
 and follows changes with `pactl subscribe`. It does what a desktop's sound

@@ -54,9 +54,13 @@ look of applications (GTK theme, icons, cursor, fonts, light or dark, and
 the buttons and clicks of title bars that applications draw), window
 behavior, the panels, monitors and their brightness, sound devices and
 volume, desktops, keyboard layouts, mouse and touchpad, key bindings, idle
-and locking, and what starts with the session (owbox's autostart, XDG
-autostart applications and systemd user services). Changes are saved to
-`rc.xml` and applied immediately. Its *Other Settings* page opens the
+and locking, what starts with the session (owbox's autostart, XDG
+autostart applications and systemd user services), and the default
+applications (the web browser, file manager, terminal and the
+applications that open each kind of file). Changes are saved to `rc.xml`
+and applied immediately; the default applications go to the files every
+desktop reads, `~/.config/mimeapps.list` and
+`~/.config/xdg-terminals.list`. Its *Other Settings* page opens the
 programs recommended in [A complete desktop](#a-complete-desktop) for the
 rest (network, Bluetooth, printers, the camera, firmware updates,
 passwords), or names the package to install.
@@ -113,7 +117,7 @@ protocols. (Packages are in the official repositories unless marked AUR.)
 |---|---|---|---|
 | Panel, taskbar, tray | `waybar` | | `/usr/share/owbox/examples/waybar` has a configuration made for owbox. Start it with the session in owbox Settings' *Launcher & Panels* page (it enables `waybar.service`). |
 | Launcher | `fuzzel` | `wofi`, `rofi` | Tapping Super shows it, see [Panels on Super](#panels-on-super). `/usr/share/owbox/examples/fuzzel` has a matching configuration. |
-| Terminal | `foot` | any | The menu's *Terminal* and applications that run in a terminal use `$TERMINAL` (set it in `~/.config/owbox/environment`, like `export TERMINAL=alacritty`), else the default terminal of `xdg-terminal-exec` if it is installed, else the first one installed. |
+| Terminal | `foot`, `xdg-terminal-exec` | any | The menu's *Terminal* and applications that run in a terminal use the one chosen in owbox Settings' *Default Applications* page, else the first one installed. `$TERMINAL` (set in `~/.config/owbox/environment`, like `export TERMINAL=alacritty`) comes before both. With *xdg-terminal-exec*, programs that start terminal applications themselves (GTK's) use the chosen one too. |
 | Wallpaper | `swaybg` | | Without one, owbox fills the desktop with `<owbox><background>`. |
 | Notifications | `mako` | `swaync`, `dunst` | Any daemon that provides `org.freedesktop.Notifications` works. The volume and brightness keys show their level through it. |
 | Screen locker | `swaylock` | `gtklock` | owbox runs it when the monitors turn off, before suspending, and from the menu's *Lock Screen*. No *swayidle* is needed. |

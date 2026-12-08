@@ -28,6 +28,7 @@ from .page_input import InputPages  # noqa: E402
 from .page_panels import PanelsPages  # noqa: E402
 from .page_autostart import AutostartPages  # noqa: E402
 from .page_sound import SoundPages  # noqa: E402
+from .page_defaults import DefaultsPages  # noqa: E402
 from .page_other import OtherPages  # noqa: E402
 
 
@@ -35,7 +36,7 @@ APP_ID = "org.owbox.Settings"
 
 
 class SettingsWindow(LookPages, WindowsPages, PanelsPages, InputPages,
-                     SoundPages, AutostartPages, OtherPages,
+                     SoundPages, AutostartPages, DefaultsPages, OtherPages,
                      Gtk.ApplicationWindow):
     def __init__(self, app, path):
         super().__init__(application=app, title=_("owbox Settings"))
@@ -66,6 +67,7 @@ class SettingsWindow(LookPages, WindowsPages, PanelsPages, InputPages,
                  ("appearance", _("Appearance"), self.page_appearance),
                  ("applications", _("Applications"),
                   self.page_applications),
+                 ("defaults", _("Default Applications"), self.page_defaults),
                  ("windows", _("Windows"), self.page_windows),
                  ("panels", _("Launcher & Panels"),
                   self.page_panels),

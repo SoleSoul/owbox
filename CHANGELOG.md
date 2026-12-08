@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- owbox Settings has a Default Applications page: the web browser, email,
+  calendar, file manager, terminal, text editor, image viewer, music,
+  video, PDF viewer and archive manager. It saves them where all
+  applications read them (`mimeapps.list` and `xdg-terminals.list`). It
+  says when the default is an application that isn't installed, and when
+  GTK applications (Thunar) won't find the terminal without
+  xdg-terminal-exec.
+- The menu's Terminal, and applications that run in a terminal, use the
+  terminal chosen in `xdg-terminals.list` also without xdg-terminal-exec
+  installed.
+
 ## 0.9.0 (2026-12-07)
 
 - The brightness keys work on external monitors, over DDC/CI with

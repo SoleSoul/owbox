@@ -166,6 +166,7 @@ def main():
     check_brightness(tmp)
     check_sound(tmp)
     check_other(tmp)
+    check_defaults(tmp)
 
     # owbox reads the result without complaints
     owbox = os.path.join(ROOT, "build", "owbox")
@@ -195,8 +196,8 @@ def main():
                        capture_output=True, text=True, timeout=60)
     subprocess.run([os.path.join(HERE, "stop.sh"), out])
     check("the window shows every page", r.stdout.strip() ==
-          "pages: theme appearance applications windows panels displays "
-          "sound desktops keyboard mouse keys autostart other\n"
+          "pages: theme appearance applications defaults windows panels "
+          "displays sound desktops keyboard mouse keys autostart other\n"
           "the panels key keeps its launcher: owbox-launcher" and
           "Traceback" not in r.stderr,
           r.stdout + r.stderr[-2000:])
@@ -477,6 +478,131 @@ def check_other(tmp):
                                                            "other-data")))
     check("other settings: the installed program and its application",
           r.stdout == "iwgtk iwgtk Wireless\nNone\n", r.stdout + r.stderr)
+
+
+DEFAULTS_APPS = {
+    "old-browser.desktop": "MimeType=x-scheme-handler/http;"
+                           "x-scheme-handler/https;text/html;\n",
+    "browser.desktop": "MimeType=x-scheme-handler/http;"
+                       "x-scheme-handler/https;text/html;image/png;\n",
+    "editor.desktop": "MimeType=text/plain;\n",
+    "viewer.desktop": "MimeType=image/png;image/jpeg;image/svg+xml;"
+                      "application/pdf;\n",
+    "archives.desktop": "MimeType=application/zip;application/x-tar;"
+                        "application/vnd.oasis.opendocument.text;\n",
+    "term.desktop": "Categories=System;TerminalEmulator;\n"
+                    "Exec=fake-term --title=T\nX-TerminalArgExec=-x\n",
+}
+
+DEFAULTS_CODE = """if 1:
+    from owbox_settings import defaultapps as d
+    def ids(apps):
+        return " ".join(a.get_id() for a in apps)
+    print("missing:", d.missing_default("x-scheme-handler/http"))
+    print("browsers:", ids(d.applications_for("x-scheme-handler/http")))
+    print("calendars:", ids(d.applications_for("text/calendar")))
+    app = d.application("browser.desktop")
+    print("browser sets:", " ".join(d.types_to_set(
+        app, "x-scheme-handler/http", d.CATEGORIES[0][3])))
+    d.set_default(app, "x-scheme-handler/http", d.CATEGORIES[0][3])
+    for name, title, mime, others in d.CATEGORIES:
+        if name in ("images", "archives"):
+            d.set_default(d.application(
+                name == "images" and "viewer.desktop" or "archives.desktop"),
+                mime, others)
+    print("browser:", d.default_for("x-scheme-handler/http").get_id(),
+          d.missing_default("x-scheme-handler/http"))
+    print("terminals:", ids(d.terminals()), d.chosen_terminal())
+    d.set_terminal("term.desktop")
+    print("terminal:", d.chosen_terminal().get_id())
+"""
+
+
+def check_defaults(tmp):
+    """Default Applications: the applications for each, the default that
+    isn't installed, and the choices written where every program reads
+    them, the terminal's read by owbox-terminal"""
+    base = os.path.join(tmp, "defaults")
+    apps = os.path.join(base, "data", "applications")
+    cfg = os.path.join(base, "config")
+    bindir = os.path.join(base, "bin")
+    for d in (apps, cfg, bindir):
+        os.makedirs(d)
+    cache = {}
+    for name, keys in DEFAULTS_APPS.items():
+        with open(os.path.join(apps, name), "w") as f:
+            f.write("[Desktop Entry]\nType=Application\nName=%s\n%s" %
+                    (name.split(".")[0], keys + ("" if "Exec" in keys
+                                                 else "Exec=true %U\n")))
+        for line in keys.splitlines():
+            if line.startswith("MimeType="):
+                for t in filter(None, line[9:].split(";")):
+                    cache.setdefault(t, []).append(name)
+    # GIO finds the applications for a type in update-desktop-database's
+    # index
+    with open(os.path.join(apps, "mimeinfo.cache"), "w") as f:
+        f.write("[MIME Cache]\n" + "".join(
+            "%s=%s;\n" % (t, ";".join(n)) for t, n in sorted(cache.items())))
+    with open(os.path.join(cfg, "mimeapps.list"), "w") as f:
+        f.write("[Default Applications]\n"
+                "x-scheme-handler/http=gone.desktop;old-browser.desktop\n")
+    with open(os.path.join(cfg, "xdg-terminals.list"), "w") as f:
+        f.write("# mine\n-other.desktop\n")
+    with open(os.path.join(bindir, "fake-term"), "w") as f:
+        f.write("#!/bin/sh\necho \"$0 $*\"\n")
+    os.chmod(os.path.join(bindir, "fake-term"), 0o755)
+    env = dict(os.environ, XDG_CONFIG_HOME=cfg,
+               XDG_CONFIG_DIRS=os.path.join(base, "nowhere"),
+               XDG_DATA_HOME=os.path.join(base, "nowhere"),
+               XDG_DATA_DIRS=os.path.join(base, "data"),
+               XDG_CURRENT_DESKTOP="owbox",
+               PATH=bindir + os.pathsep + "/usr/bin")
+    env.pop("TERMINAL", None)
+    r = subprocess.run([sys.executable, "-c", DEFAULTS_CODE],
+                       capture_output=True, text=True, timeout=30,
+                       cwd=os.path.join(ROOT, "settings"), env=env)
+    check("default applications: the choices and the defaults",
+          r.stdout == "missing: gone.desktop\n"
+          "browsers: browser.desktop old-browser.desktop\n"
+          "calendars: \n"
+          "browser sets: x-scheme-handler/http x-scheme-handler/https "
+          "text/html\n"
+          "browser: browser.desktop None\n"
+          "terminals: term.desktop None\n"
+          "terminal: term.desktop\n", r.stdout + r.stderr)
+    mimeapps = keyfile_groups(os.path.join(cfg, "mimeapps.list"))
+    defaults = dict(mimeapps.get("Default Applications", {}))
+    check("a browser is the default for its links and pages",
+          defaults.get("x-scheme-handler/https") == "browser.desktop" and
+          defaults.get("text/html") == "browser.desktop" and
+          defaults.get("image/png") == "viewer.desktop", defaults)
+    check("an image viewer for the images it opens, not PDFs",
+          defaults.get("image/svg+xml") == "viewer.desktop" and
+          "application/pdf" not in defaults, defaults)
+    check("an archive manager for archives, not documents",
+          defaults.get("application/x-tar") == "archives.desktop" and
+          "application/vnd.oasis.opendocument.text" not in defaults, defaults)
+    terms = open(os.path.join(cfg, "xdg-terminals.list")).read()
+    check("the terminal goes first in xdg-terminals.list, keeping the rest",
+          terms == "# mine\nterm.desktop\n-other.desktop\n", terms)
+    r = subprocess.run([os.path.join(ROOT, "data", "owbox-terminal"), "-e",
+                        "top", "-d", "1"], capture_output=True, text=True,
+                       timeout=30, env=env)
+    check("owbox-terminal runs it", r.stdout ==
+          os.path.join(bindir, "fake-term") + " --title=T -x top -d 1\n",
+          r.stdout + r.stderr)
+
+
+def keyfile_groups(path):
+    """A key file's groups, as dictionaries"""
+    groups, group = {}, None
+    for line in open(path).read().splitlines():
+        if line.startswith("["):
+            group = groups.setdefault(line.strip("[]"), {})
+        elif "=" in line and group is not None:
+            k, v = line.split("=", 1)
+            group[k] = v
+    return groups
 
 
 def check_autostart(tmp):

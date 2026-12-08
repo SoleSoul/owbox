@@ -1,26 +1,172 @@
 #!/bin/sh
-# Run a terminal emulator, the one in $TERMINAL or the first one installed.
+# Run a terminal emulator: the one in $TERMINAL, else the one chosen in
+# xdg-terminals.list (by xdg-terminal-exec, or read here when it isn't
+# installed), else the first one installed.
 #
 #   owbox-terminal [-e COMMAND [ARGS...]]
 #
 # owbox's menu runs this, and the applications menu runs applications that
-# want a terminal (Terminal=true) with it.
+# want a terminal (Terminal=true) with it.  owbox Settings' Default
+# Applications page writes xdg-terminals.list.
 
 [ "$1" = "-e" ] && shift
 
-for t in "$TERMINAL" xdg-terminal-exec foot alacritty kitty wezterm ghostty \
+# the argument a terminal takes before a command, by its name
+known_arg() {
+    case $1 in
+        xdg-terminal-exec|foot|footclient|kitty) ;;
+        gnome-terminal)  echo -- ;;
+        wezterm)         echo start -- ;;
+        xfce4-terminal)  echo -x ;;
+        *)               echo -e ;;
+    esac
+}
+
+# run a terminal (a command line split at spaces), with the command given
+run() {
+    t=$1
+    shift
+    [ $# -eq 0 ] && exec $t
+    b=${t%% *}
+    exec $t $(known_arg "${b##*/}") "$@"
+}
+
+# the directories of a colon separated list, one a line
+dirs() { printf '%s\n' "$1" | tr : '\n' | grep -v '^$'; }
+
+# xdg-terminals.list's files, one a line, in the order of their priority
+# (xdg-terminal-exec's specification): in each directory of the
+# configuration, then in xdg-terminal-exec's of the system's data, the
+# current desktops' own first
+lists() {
+    desktops=$(dirs "$XDG_CURRENT_DESKTOP" | tr '[:upper:]' '[:lower:]')
+    {
+        dirs "${XDG_CONFIG_HOME:-$HOME/.config}:${XDG_CONFIG_DIRS:-/etc/xdg}"
+        dirs "${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" |
+            sed 's|$|/xdg-terminal-exec|'
+    } | while IFS= read -r d; do
+        for desktop in $desktops; do
+            echo "$d/$desktop-xdg-terminals.list"
+        done
+        echo "$d/xdg-terminals.list"
+    done
+}
+
+# the path of the desktop entry with an ID, the first in the data
+# directories, where a "-" in the ID may stand for a subdirectory
+entry() {
+    dirs "${XDG_DATA_HOME:-$HOME/.local/share}:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" |
+    while IFS= read -r d; do
+        if [ -f "$d/applications/$1" ]; then
+            echo "$d/applications/$1"
+            break
+        fi
+        case $1 in *-*) ;; *) continue ;; esac
+        f=$(find "$d/applications" -mindepth 2 -name '*.desktop' 2>/dev/null |
+            while IFS= read -r f; do
+                id=$(printf '%s' "${f#"$d/applications/"}" | tr / -)
+                [ "$id" = "$1" ] && { echo "$f"; break; }
+            done)
+        [ -n "$f" ] && { echo "$f"; break; }
+    done
+}
+
+# a terminal's desktop entry with an action, as five lines: whether it is
+# a terminal that can be used, its TryExec, its command line (Exec,
+# unescaped, without field codes), whether it names the argument before a
+# command (X-TerminalArgExec, or X-ExecArg as xdg-terminal-exec accepts),
+# and that argument
+parse() {
+    awk -v action="$2" '
+        function unescape(s,   out, c) {
+            out = ""
+            while (match(s, /\\./)) {
+                c = substr(s, RSTART + 1, 1)
+                out = out substr(s, 1, RSTART - 1) \
+                    (c == "s" ? " " : c == "t" ? "\t" : c == "n" ? "\n" : \
+                     c == "r" ? "\r" : c == "\\" ? "\\" : "\\" c)
+                s = substr(s, RSTART + 2)
+            }
+            return out s
+        }
+        /^[ \t]*(#|$)/ { next }
+        /^\[/ { group = $0; next }
+        {
+            i = index($0, "=")
+            if (!i) next
+            key = substr($0, 1, i - 1); sub(/[ \t]+$/, "", key)
+            value = substr($0, i + 1); sub(/^[ \t]+/, "", value)
+            if (group == "[Desktop Entry]") entry[key] = value
+            else if (action != "" && group == "[Desktop Action " action "]")
+                act[key] = value
+        }
+        END {
+            ok = entry["Type"] == "Application" && entry["Hidden"] != "true" \
+                && (";" entry["Categories"] ";") ~ /;TerminalEmulator;/
+            exec = action != "" ? act["Exec"] : entry["Exec"]
+            # Exec quotes its words as sh does, but for the field codes
+            # (%f, %u and the like), which give nothing here, and %%
+            exec = unescape(exec)
+            gsub(/(^|[ \t])%[fFuUdDnNickvm]/, "", exec)
+            gsub(/%%/, "%", exec)
+            if (exec ~ /^[ \t]*$/) ok = 0
+            has = 0
+            n = split("TerminalArgExec X-TerminalArgExec ExecArg X-ExecArg",
+                      keys, " ")
+            for (k = 1; k <= n; k++)
+                if (keys[k] in entry) { has = 1; arg = entry[keys[k]]; break }
+            print ok; print entry["TryExec"]; print exec
+            print has; print unescape(arg)
+        }' "$1"
+}
+
+# the first terminal xdg-terminals.list chooses that is installed, as four
+# lines: 1, its command line, whether it names its argument, the argument
+chosen() {
+    lists | while IFS= read -r list; do
+        [ -r "$list" ] && cat "$list" && echo
+    done | while read -r line; do
+        case $line in ''|'#'*|[-+/]*) continue ;; esac
+        id=${line%%:*}
+        action=
+        [ "$id" = "$line" ] || action=${line#*:}
+        path=$(entry "$id")
+        [ -n "$path" ] || continue
+        { read -r ok; read -r tryexec; read -r exec; read -r has; read -r arg
+        } <<EOF
+$(parse "$path" "$action")
+EOF
+        [ "$ok" = 1 ] || continue
+        [ -z "$tryexec" ] || command -v "$tryexec" >/dev/null 2>&1 || continue
+        printf '1\n%s\n%s\n%s\n' "$exec" "$has" "$arg"
+        break
+    done
+}
+
+if [ -n "$TERMINAL" ] && command -v "${TERMINAL%% *}" >/dev/null 2>&1; then
+    run "$TERMINAL" "$@"
+fi
+command -v xdg-terminal-exec >/dev/null 2>&1 && run xdg-terminal-exec "$@"
+
+{ read -r found; read -r exec; read -r has; read -r arg; } <<EOF
+$(chosen)
+EOF
+if [ "$found" = 1 ]; then
+    [ $# -eq 0 ] && eval "exec $exec"
+    if [ "$has" = 1 ]; then
+        # an empty argument is none
+        [ -n "$arg" ] && set -- "$arg" "$@"
+    else
+        b=$(eval "set -- $exec" && printf '%s' "${1##*/}")
+        set -- $(known_arg "$b") "$@"
+    fi
+    eval "exec $exec \"\$@\""
+fi
+
+for t in foot alacritty kitty wezterm ghostty \
          xfce4-terminal gnome-terminal konsole lxterminal qterminal \
          urxvt st xterm; do
-    [ -n "$t" ] || continue
-    command -v "${t%% *}" >/dev/null 2>&1 || continue
-    [ $# -eq 0 ] && exec $t
-    case ${t##*/} in
-        xdg-terminal-exec|foot|kitty) exec $t "$@" ;;
-        gnome-terminal)               exec $t -- "$@" ;;
-        wezterm)                      exec $t start -- "$@" ;;
-        xfce4-terminal)               exec $t -x "$@" ;;
-        *)                            exec $t -e "$@" ;;
-    esac
+    command -v "$t" >/dev/null 2>&1 && run "$t" "$@"
 done
 echo "owbox-terminal: no terminal emulator found, set TERMINAL" >&2
 exit 1

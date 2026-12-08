@@ -51,7 +51,8 @@ ignored, as in Openbox.
 | Desktop Menu | not followed: the applications menu goes by the desktop entries' main category, without `applications.menu` files |
 | Idle inhibition | `org.freedesktop.ScreenSaver` (Inhibit, UnInhibit, SimulateUserActivity, GetActive, Lock, ActiveChanged) on the session bus |
 | xdg-desktop-portal | `owbox-portals.conf`: xdg-desktop-portal-wlr for Screenshot and ScreenCast, xdg-desktop-portal-gtk for the rest (its Inhibit uses owbox's ScreenSaver) |
-| xdg-terminal-exec | `owbox-terminal` uses it, after `$TERMINAL` |
+| MIME Applications Associations | owbox Settings' Default Applications page writes `mimeapps.list` through GIO; Super+E opens the home folder with `xdg-open` |
+| xdg-terminal-exec | `owbox-terminal` uses it after `$TERMINAL`, or reads `xdg-terminals.list` itself when it isn't installed (TerminalArgExec, actions, the desktop's own lists); owbox Settings writes the list |
 
 ## systemd and logind
 
